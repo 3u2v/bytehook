@@ -92,13 +92,38 @@ do
 
 	function U.Corner(inst, radius)
 		local corner = Instance.new("UICorner")
-		if radius then
+		if Internal.Theme.Flat then
+			corner.CornerRadius = UDim.new(0, 0)
+		elseif radius then
 			corner.CornerRadius = type(radius) == "number" and UDim.new(0, radius) or radius
 		else
 			Internal.Theme:Bind(corner, "CornerRadius", "CornerRadius")
 		end
 		corner.Parent = inst
 		return corner
+	end
+
+	-- flat, 2px black border + 1px outline stroke (Thugsense look)
+	function U.Outline(inst, thickness)
+		inst.BorderSizePixel = 2
+		Internal.Theme:Bind(inst, "BorderColor3", "Border")
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = thickness or 1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.LineJoinMode = Enum.LineJoinMode.Miter
+		Internal.Theme:Bind(stroke, "Color", "Outline")
+		stroke.Parent = inst
+		return stroke
+	end
+
+	function U.TextStroke(label, thickness)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = thickness or 1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		stroke.LineJoinMode = Enum.LineJoinMode.Miter
+		Internal.Theme:Bind(stroke, "Color", "TextBorder")
+		stroke.Parent = label
+		return stroke
 	end
 
 	function U.Stroke(inst, key, thickness, transparency)
@@ -687,6 +712,27 @@ do
 		},
 	}
 
+	Theme.Presets.Thugsense = {
+		Background = "#0F0F14",
+		Inline = "#141419",
+		PageBackground = "#1E1E23",
+		Border = "#0A0A0A",
+		Outline = "#1B1B20",
+		Accent = "#EB9DFF",
+		AccentText = "#0F0F14",
+		Element = "#212124",
+		HoveredElement = "#28282B",
+		Text = "#D7D7D7",
+		TextMuted = "#8A8A8F",
+		TextBorder = "#000000",
+		Danger = "#FF5F5F",
+		Success = "#6BE38B",
+		Warning = "#FFC46B",
+		Surface = "#141419",
+		SurfaceAlt = "#1E1E23",
+		SurfaceHigh = "#212124",
+	}
+
 	Internal.Theme = Theme
 
 	function Theme:GetColor(key)
@@ -737,9 +783,26 @@ do
 		local preset = self.Presets[name]
 		if not preset then return false end
 		self.Preset = name
+		self.Colors = {}
 		for key, hex in pairs(preset) do
 			self.Colors[key] = U.FromHex(hex)
 		end
+
+		-- aliases so custom/new themes stay complete
+		self.Colors.Inline = self.Colors.Inline or self.Colors.Surface
+		self.Colors.Surface = self.Colors.Surface or self.Colors.Inline
+		self.Colors.PageBackground = self.Colors.PageBackground or self.Colors.SurfaceAlt or self.Colors.Surface
+		self.Colors.SurfaceAlt = self.Colors.SurfaceAlt or self.Colors.PageBackground
+		self.Colors.Element = self.Colors.Element or self.Colors.SurfaceHigh or self.Colors.PageBackground
+		self.Colors.SurfaceHigh = self.Colors.SurfaceHigh or self.Colors.Element
+		self.Colors.HoveredElement = self.Colors.HoveredElement or self.Colors.SurfaceHigh
+		self.Colors.Border = self.Colors.Border or self.Colors.Outline
+		self.Colors.Outline = self.Colors.Outline or self.Colors.Border
+		self.Colors.TextBorder = self.Colors.TextBorder or self.Colors.Background
+		self.Colors.TextMuted = self.Colors.TextMuted or self.Colors.Text
+
+		self.Flat = name == "Thugsense"
+		self.CornerRadius = self.Flat and UDim.new(0, 0) or UDim.new(0, 8)
 		self.AccentText = U.Luminance(self:GetColor("Accent")) < 0.55 and Color3.new(1, 1, 1) or Color3.new(0.05, 0.05, 0.08)
 		self:Apply()
 		return true
@@ -785,6 +848,7 @@ do
 
 	function Theme:SetCornerRadius(radius)
 		self.CornerRadius = UDim.new(0, radius)
+		self.Flat = (tonumber(radius) or 0) <= 0
 		self:Apply()
 	end
 
@@ -806,7 +870,7 @@ do
 		Code = Enum.Font.Code,
 	}
 
-	Theme:SetPreset("Dark")
+	Theme:SetPreset("Thugsense")
 end
 --[[ BuffyUI / primitives: gui containers, notifications, tooltips, modals,
      context menus, status HUD, custom cursor, loading screen ]]
@@ -1004,22 +1068,31 @@ do
 			Parent = canvas,
 		})
 		Theme:Bind(card, "BackgroundColor3", "Surface")
-		U.Corner(card, 10)
+		card.BorderSizePixel = 2
+		Theme:Bind(card, "BorderColor3", "Border")
 		U.Stroke(card, "Outline", 1)
 
 		local accent = U.New("Frame", {
-			Size = UDim2.new(0, 3, 1, -16),
-			Position = UDim2.new(0, 0, 0, 8),
+			Size = UDim2.new(1, 0, 0, 2),
+			Position = UDim2.new(0, 0, 0, 0),
 			BackgroundColor3 = Theme:GetColor(colorKey),
 			BorderSizePixel = 0,
-			Parent = card,
+			ZIndex = 2,
+			Parent = canvas,
 		})
-		U.Corner(accent, 2)
+		U.New("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(65, 65, 65)),
+			}),
+			Parent = accent,
+		})
 		U.New("UIPadding", {
-			PaddingTop = UDim.new(0, 10),
-			PaddingBottom = UDim.new(0, 10),
-			PaddingLeft = UDim.new(0, 14),
-			PaddingRight = UDim.new(0, 10),
+			PaddingTop = UDim.new(0, 9),
+			PaddingBottom = UDim.new(0, 8),
+			PaddingLeft = UDim.new(0, 8),
+			PaddingRight = UDim.new(0, 8),
 			Parent = card,
 		})
 		U.List(card, 3)
@@ -1037,13 +1110,14 @@ do
 			Parent = titleRow,
 		})
 		U.Corner(dot, 99)
+		dot.Visible = false
 		local title = U.New("TextLabel", {
 			Size = UDim2.new(1, -14, 1, 0),
-			Position = UDim2.fromOffset(14, 0),
+			Position = UDim2.fromOffset(2, 0),
 			BackgroundTransparency = 1,
 			Text = tostring(record.Title),
-			TextSize = 13,
-			Font = Theme.FontBold,
+			TextSize = 12,
+			Font = Theme.Font,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Parent = titleRow,
@@ -1622,8 +1696,9 @@ do
 		return api
 	end
 end
---[[ BuffyUI / window: window shell, tabs, sub-tabs, sections, groupboxes,
-     tab boxes, columns, scrolling, drag / resize / minimize / fullscreen ]]
+--[[ BuffyUI / window: Thugsense-styled shell.
+     Flat black panels, 2px borders, pink accent bars, top page tabs,
+     per-page columns, sections, groupboxes, tab boxes, dragging/resizing. ]]
 do
 	local U = Internal.Util
 	local Theme = Internal.Theme
@@ -1631,7 +1706,7 @@ do
 	local State = Internal.State
 
 	------------------------------------------------------------------
-	-- Container methods (shared by sections, groupboxes, tab pages, columns)
+	-- Container helpers
 	------------------------------------------------------------------
 
 	Internal.ContainerMethods = {}
@@ -1651,6 +1726,49 @@ do
 		end
 	end
 
+	-- Thin aliases so the Thugsense API also works on sections
+	Internal.ContainerMethods.Toggle = function(self, data)
+		return self:AddToggle(data)
+	end
+	Internal.ContainerMethods.Checkbox = function(self, data)
+		return self:AddCheckbox(data)
+	end
+	Internal.ContainerMethods.Button = function(self, data)
+		return self:AddButton(data)
+	end
+	Internal.ContainerMethods.Slider = function(self, data)
+		return self:AddSlider(data)
+	end
+	Internal.ContainerMethods.Textbox = function(self, data)
+		return self:AddTextbox(data)
+	end
+	Internal.ContainerMethods.Dropdown = function(self, data)
+		data = data or {}
+		if data.Multi or data.multi then
+			return self:AddMultiDropdown(data)
+		end
+		return self:AddDropdown(data)
+	end
+	Internal.ContainerMethods.Listbox = function(self, data)
+		data = data or {}
+		data.Multi = true
+		data.Searchable = false
+		return self:AddMultiDropdown(data)
+	end
+	Internal.ContainerMethods.Divider = function(self)
+		return self:AddDivider()
+	end
+	Internal.ContainerMethods.Label = function(self, data)
+		data = data or {}
+		return self:AddLabel({
+			Text = data.Name or data.name or data.Text or "",
+			Alignment = data.Alignment or data.alignment,
+		})
+	end
+	Internal.ContainerMethods.Paragraph = function(self, data)
+		return self:AddParagraph(data)
+	end
+
 	function Internal.ContainerMethods:AddSpace(height)
 		return U.New("Frame", {
 			Size = UDim2.new(1, 0, 0, height or 6),
@@ -1659,12 +1777,12 @@ do
 		})
 	end
 
-	function Internal.ContainerMethods:AddGroupbox(name, opts)
-		return Internal.CreateGroupbox(self, name, opts)
+	function Internal.ContainerMethods:AddGroupbox(name, options)
+		return Internal.CreateGroupbox(self, name, options)
 	end
 
-	function Internal.ContainerMethods:AddTabbox(opts)
-		return Internal.CreateTabbox(self, opts)
+	function Internal.ContainerMethods:AddTabbox(options)
+		return Internal.CreateTabbox(self, options)
 	end
 
 	function Internal.ContainerMethods:AddColumns(count, gap)
@@ -1686,18 +1804,18 @@ do
 	-- Groupbox
 	------------------------------------------------------------------
 
-	function Internal.CreateGroupbox(container, name, opts)
-		opts = opts or {}
+	function Internal.CreateGroupbox(container, name, options)
+		options = options or {}
 		local holder = U.New("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Parent = container.Frame,
 		})
-		U.List(holder, 6)
+		U.List(holder, 4)
 
 		local header = U.New("TextButton", {
-			Size = UDim2.new(1, 0, 0, 20),
+			Size = UDim2.new(1, 0, 0, 18),
 			BackgroundTransparency = 1,
 			Text = "",
 			AutoButtonColor = false,
@@ -1708,41 +1826,40 @@ do
 			BackgroundTransparency = 1,
 			Text = tostring(name or "Group"),
 			TextSize = 12,
-			Font = Theme.FontBold,
+			Font = Theme.Font,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = header,
 		})
 		Theme:Bind(title, "TextColor3", "Text")
+		U.TextStroke(title)
 
 		local body
-		if opts.Scroll then
+		if options.Scroll then
 			body = U.New("ScrollingFrame", {
-				Size = UDim2.new(1, 0, 0, opts.Height or 180),
-				BackgroundColor3 = Theme:GetColor("SurfaceAlt"),
-				BackgroundTransparency = 0,
-				BorderSizePixel = 0,
-				ScrollBarThickness = 3,
-				ScrollBarImageColor3 = Theme:GetColor("SurfaceHigh"),
+				Size = UDim2.new(1, 0, 0, options.Height or 140),
+				BackgroundColor3 = Theme:GetColor("Element"),
+				BorderSizePixel = 2,
+				ScrollBarThickness = 1,
+				ScrollBarImageColor3 = Theme:GetColor("Accent"),
 				CanvasSize = UDim2.new(0, 0, 0, 0),
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
 				ScrollingDirection = Enum.ScrollingDirection.Y,
 				Parent = holder,
 			})
-			Theme:Bind(body, "BackgroundColor3", "SurfaceAlt")
+			Theme:Bind(body, "BackgroundColor3", "Element")
 		else
 			body = U.New("Frame", {
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = Theme:GetColor("SurfaceAlt"),
-				BorderSizePixel = 0,
+				BackgroundColor3 = Theme:GetColor("Element"),
+				BorderSizePixel = 2,
 				Parent = holder,
 			})
-			Theme:Bind(body, "BackgroundColor3", "SurfaceAlt")
+			Theme:Bind(body, "BackgroundColor3", "Element")
 		end
-		U.Corner(body, 8)
-		U.Stroke(body, "Outline", 1, 0.35)
-		U.Padding(body, 8)
-		U.List(body, 6)
+		U.Outline(body)
+		U.Padding(body, 6)
+		U.List(body, 5)
 
 		local path = (container.Path and (container.Path .. " / ") or "") .. tostring(name or "Group")
 		local group = Internal.MakeContainer(body, container.Window, path, container)
@@ -1751,9 +1868,10 @@ do
 		group.TitleLabel = title
 		group.Collapsed = false
 
-		local chevron = U.Chevron(header, 9)
-		chevron.Position = UDim2.new(1, -12, 0.5, -5)
+		local chevron = U.Chevron(header, 8)
+		chevron.Position = UDim2.new(1, -10, 0.5, -4)
 		chevron.Visible = false
+		chevron:SetOpen(true)
 
 		function group:SetCollapsed(collapsed)
 			self.Collapsed = collapsed
@@ -1762,7 +1880,7 @@ do
 			chevron:SetOpen(not collapsed)
 		end
 
-		if opts.Collapsible ~= false then
+		if options.Collapsible ~= false then
 			chevron.Visible = true
 			U.Connect(header.MouseButton1Click, function()
 				group:SetCollapsed(not group.Collapsed)
@@ -1775,36 +1893,40 @@ do
 	-- Tab box
 	------------------------------------------------------------------
 
-	function Internal.CreateTabbox(container, opts)
-		opts = opts or {}
-		local names = opts.Tabs or { "Tab 1", "Tab 2" }
+	function Internal.CreateTabbox(container, options)
+		options = options or {}
+		local names = options.Tabs or { "Tab 1", "Tab 2" }
 		local holder = U.New("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Parent = container.Frame,
 		})
-		U.List(holder, 6)
+		U.List(holder, 5)
 
 		local pillRow = U.New("Frame", {
-			Size = UDim2.new(1, 0, 0, 26),
+			Size = UDim2.new(1, 0, 0, 18),
 			BackgroundTransparency = 1,
 			Parent = holder,
 		})
-		U.List(pillRow, 4, true)
+		U.New("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalFlex = Enum.UIFlexAlignment.Fill,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = pillRow,
+		})
 
 		local body = U.New("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = Theme:GetColor("SurfaceAlt"),
-			BorderSizePixel = 0,
+			BackgroundColor3 = Theme:GetColor("Element"),
+			BorderSizePixel = 2,
 			Parent = holder,
 		})
-		Theme:Bind(body, "BackgroundColor3", "SurfaceAlt")
-		U.Corner(body, 8)
-		U.Stroke(body, "Outline", 1, 0.35)
-		U.Padding(body, 8)
-		U.List(body, 6)
+		Theme:Bind(body, "BackgroundColor3", "Element")
+		U.Outline(body)
+		U.Padding(body, 6)
+		U.List(body, 5)
 
 		local tabbox = { Pages = {}, Pills = {}, Active = nil }
 		local pages = {}
@@ -1814,10 +1936,13 @@ do
 				page.Frame.Visible = pageName == name
 			end
 			for pillName, pill in pairs(tabbox.Pills) do
-				pill.BackgroundTransparency = pillName == name and 0 or 1
+				local active = pillName == name
+				pill.BackgroundColor3 = active and Theme:GetColor("PageBackground") or Theme:GetColor("Element")
+				pill.BackgroundTransparency = 0
 				local label = pill:FindFirstChildOfClass("TextLabel")
 				if label then
-					label.TextColor3 = pillName == name and Theme:GetColor("Text") or Theme:GetColor("TextMuted")
+					label.TextColor3 = active and Theme:GetColor("Accent") or Theme:GetColor("Text")
+					label.TextTransparency = active and 0 or 0.5
 				end
 			end
 			tabbox.Active = pages[name]
@@ -1826,28 +1951,25 @@ do
 
 		for index, name in ipairs(names) do
 			local pill = U.New("TextButton", {
-				Size = UDim2.new(0, 0, 1, 0),
-				AutomaticSize = Enum.AutomaticSize.X,
-				BackgroundColor3 = Theme:GetColor("SurfaceHigh"),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 1, 0),
+				BackgroundColor3 = Theme:GetColor("Element"),
+				BorderSizePixel = 2,
 				Text = "",
 				AutoButtonColor = false,
 				LayoutOrder = index,
 				Parent = pillRow,
 			})
-			U.Corner(pill, 6)
-			U.Padding(pill, 10, 10, 0)
+			Theme:Bind(pill, "BorderColor3", "Border")
 			local label = U.New("TextLabel", {
-				Size = UDim2.new(1, 0, 1, 0),
-				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
 				Text = tostring(name),
 				TextSize = 12,
 				Font = Theme.Font,
 				Parent = pill,
 			})
-			Theme:Bind(label, "TextColor3", "TextMuted")
+			Theme:Bind(label, "TextColor3", "Text")
+			U.TextStroke(label)
 
 			local pageFrame = U.New("Frame", {
 				Size = UDim2.new(1, 0, 0, 0),
@@ -1873,7 +1995,6 @@ do
 
 		selectPage(names[1])
 
-		-- Forward element helpers to the active page.
 		for _, name in ipairs(elementMethods) do
 			tabbox[name] = function(self, ...)
 				return self.Active[name](self.Active, ...)
@@ -1889,12 +2010,12 @@ do
 	end
 
 	------------------------------------------------------------------
-	-- Columns
+	-- Columns inside a container
 	------------------------------------------------------------------
 
 	function Internal.CreateColumns(container, count, gap)
 		count = count or 2
-		gap = gap or 8
+		gap = gap or 6
 		local row = U.New("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
@@ -1911,7 +2032,7 @@ do
 				LayoutOrder = index,
 				Parent = row,
 			})
-			U.List(frame, 6)
+			U.List(frame, 5)
 			local column = Internal.MakeContainer(
 				frame,
 				container.Window,
@@ -1927,85 +2048,127 @@ do
 	-- Section
 	------------------------------------------------------------------
 
-	function Internal.CreateSection(tab, name, opts)
-		opts = opts or {}
+	local function accentLine(parent)
+		local line = U.New("Frame", {
+			Size = UDim2.new(1, 0, 0, 2),
+			BackgroundColor3 = Theme:GetColor("Accent"),
+			BorderSizePixel = 0,
+			Parent = parent,
+		})
+		Theme:Bind(line, "BackgroundColor3", "Accent")
+		U.New("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(65, 65, 65)),
+			}),
+			Parent = line,
+		})
+		return line
+	end
+
+	function Internal.CreateSection(tab, name, options)
+		options = options or {}
+		local page = tab:GetCurrentPage()
+		local explicit = options.Column or options.Side
+		local columnIndex
+		if explicit then
+			columnIndex = math.floor(tonumber(explicit) or 1)
+		else
+			columnIndex = (#page.Sections % math.max(1, #page.Columns)) + 1
+		end
+		columnIndex = U.Clamp(columnIndex, 1, math.max(1, #page.Columns))
+		local parent = page.Columns[columnIndex] or page.Columns[1]
+
 		local holder = U.New("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
-			Parent = (tab.SelectedPage or tab.Page).Scroll,
+			Parent = parent,
 		})
-		U.List(holder, 6)
 
-		local header = U.New("TextButton", {
-			Size = UDim2.new(1, 0, 0, 22),
-			BackgroundTransparency = 1,
-			Text = "",
-			AutoButtonColor = false,
+		local sectionFrame = U.New("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = Theme:GetColor("Inline"),
+			BorderSizePixel = 2,
 			Parent = holder,
 		})
+		Theme:Bind(sectionFrame, "BackgroundColor3", "Inline")
+		U.Outline(sectionFrame)
+
+		accentLine(sectionFrame)
+
 		local title = U.New("TextLabel", {
-			Size = UDim2.new(1, -16, 1, 0),
+			Size = UDim2.new(1, -12, 0, 15),
+			Position = UDim2.fromOffset(4, 3),
 			BackgroundTransparency = 1,
 			Text = tostring(name or "Section"),
 			TextSize = 12,
-			Font = Theme.FontBold,
+			Font = Theme.Font,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = header,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = sectionFrame,
 		})
-		Theme:Bind(title, "TextColor3", "TextMuted")
+		Theme:Bind(title, "TextColor3", "Text")
+		U.TextStroke(title)
 
-		local chevron = U.Chevron(header, 9)
-		chevron.Position = UDim2.new(1, -12, 0.5, -5)
-
-		local body = U.New("Frame", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = Theme:GetColor("Surface"),
-			BorderSizePixel = 0,
-			Parent = holder,
+		local body
+		if options.Height then
+			body = U.New("ScrollingFrame", {
+				Size = UDim2.new(1, -14, 0, tonumber(options.Height) or 150),
+				Position = UDim2.fromOffset(7, 21),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ScrollBarThickness = 1,
+				ScrollBarImageColor3 = Theme:GetColor("Accent"),
+				CanvasSize = UDim2.new(0, 0, 0, 0),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollingDirection = Enum.ScrollingDirection.Y,
+				Parent = sectionFrame,
+			})
+		else
+			body = U.New("Frame", {
+				Size = UDim2.new(1, -14, 0, 0),
+				Position = UDim2.fromOffset(7, 21),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Parent = sectionFrame,
+			})
+		end
+		U.List(body, 5)
+		U.New("UIPadding", {
+			PaddingBottom = UDim.new(0, 7),
+			PaddingTop = UDim.new(0, 1),
+			Parent = body,
 		})
-		Theme:Bind(body, "BackgroundColor3", "Surface")
-		U.Corner(body)
-		U.Stroke(body, "Outline", 1)
-		U.Padding(body, 8)
-		U.List(body, 6)
 
-		local path = (tab.Name or "Tab") .. (tab.ActiveSubtabName and (" / " .. tab.ActiveSubtabName) or "") .. " / " .. tostring(name or "Section")
+		local path = (tab.Name or "Page") .. (tab.ActiveSubtabName and (" / " .. tab.ActiveSubtabName) or "") .. " / " .. tostring(name or "Section")
 		local section = Internal.MakeContainer(body, tab.Window, path)
-		section.Tab = tab
-		section.Page = tab:GetCurrentPage()
 		section.Holder = holder
-		section.HeaderRow = header
+		section.Frame = body
+		section.SectionFrame = sectionFrame
+		section.HeaderRow = title
 		section.TitleLabel = title
 		section.Body = body
 		section.Tab = tab
+		section.Page = page
+		section.Column = columnIndex
+		section.Columns = page.Columns
 		section.Collapsed = false
-
-		chevron:SetOpen(true)
-
-		function section:SetCollapsed(collapsed)
-			self.Collapsed = collapsed
-			body.Visible = not collapsed
-			chevron:SetOpen(not collapsed)
-		end
-
-		if opts.Collapsible ~= false then
-			U.Connect(header.MouseButton1Click, function()
-				section:SetCollapsed(not section.Collapsed)
-			end)
-		end
 
 		function section:SetTitle(text)
 			title.Text = tostring(text)
 		end
 
+		table.insert(page.Sections, section)
 		table.insert(tab.Sections, section)
 		return section
 	end
 
 	------------------------------------------------------------------
-	-- Tabs
+	-- Tabs and pages
 	------------------------------------------------------------------
 
 	Internal.TabMethods = {}
@@ -2014,45 +2177,18 @@ do
 		return self.SelectedPage or self.Page
 	end
 
-	function Internal.TabMethods:AddSection(name, opts)
-		return Internal.CreateSection(self, name, opts)
+	function Internal.TabMethods:AddSection(name, options)
+		return Internal.CreateSection(self, name, options)
 	end
 
 	function Internal.TabMethods:Select()
 		self.Window:SelectTab(self)
 	end
 
-	function Internal.TabMethods:AddSubTab(name)
-		local tab = self
-		if not tab.HasSubtabs then
-			tab.HasSubtabs = true
-			tab.SubtabBar.Visible = true
-			local entry = { Name = "General", Page = tab.Page }
-			table.insert(tab.Subtabs, entry)
-			tab.Page.Scroll.Position = UDim2.fromOffset(0, 34)
-			tab.Page.Scroll.Size = UDim2.new(1, 0, 1, -34)
-			entry.Pill = tab:CreateSubtabPill("General", tab.Page)
-		end
-		local page = tab:CreatePage(name)
-		local entry = { Name = name, Page = page }
-		table.insert(tab.Subtabs, entry)
-		entry.Pill = tab:CreateSubtabPill(name, page)
-		tab:SelectPage(page, name)
-		return setmetatable({ Window = tab.Window, Name = name, Page = page, Tab = tab }, { __index = Internal.SubtabMethods })
-	end
-
-	Internal.SubtabMethods = {}
-
-	function Internal.SubtabMethods:AddSection(name, opts)
-		return Internal.CreateSection(self.Tab, name, opts)
-	end
-
-	function Internal.SubtabMethods:Select()
-		self.Tab:SelectPage(self.Page, self.Name)
-	end
+	local barHeight = 34
 
 	function Internal.TabMethods:CreatePage(name)
-		local page = { Tab = self, Name = name, Sections = {} }
+		local page = { Tab = self, Name = name, Columns = {}, Sections = {} }
 		page.Frame = U.New("CanvasGroup", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
@@ -2060,59 +2196,161 @@ do
 			Visible = false,
 			Parent = self.Content,
 		})
-		local barHeight = self.HasSubtabs and 34 or 0
-		page.Scroll = U.New("ScrollingFrame", {
-			Size = UDim2.new(1, 0, 1, -barHeight),
-			Position = UDim2.fromOffset(0, barHeight),
+
+		local offset = self.HasSubtabs and barHeight or 0
+		page.ColumnsHolder = U.New("Frame", {
+			Size = UDim2.new(1, 0, 1, -offset),
+			Position = UDim2.fromOffset(0, offset),
 			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ScrollBarThickness = 3,
-			ScrollBarImageColor3 = Theme:GetColor("SurfaceHigh"),
-			CanvasSize = UDim2.new(0, 0, 0, 0),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
-			ScrollBarImageTransparency = 0.2,
 			Parent = page.Frame,
 		})
-		U.List(page.Scroll, 10)
-		U.New("UIPadding", {
-			PaddingRight = UDim.new(0, 6),
-			PaddingBottom = UDim.new(0, 10),
-			Parent = page.Scroll,
+		U.New("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalFlex = Enum.UIFlexAlignment.Fill,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalFlex = Enum.UIFlexAlignment.Fill,
+			Padding = UDim.new(0, 6),
+			Parent = page.ColumnsHolder,
 		})
+		U.New("UIPadding", {
+			PaddingLeft = UDim.new(0, 6),
+			PaddingRight = UDim.new(0, 6),
+			PaddingTop = UDim.new(0, 5),
+			PaddingBottom = UDim.new(0, 5),
+			Parent = page.ColumnsHolder,
+		})
+
+		local count = math.max(1, tonumber(self.Options.Columns) or 2)
+		for index = 1, count do
+			local scroll = U.New("ScrollingFrame", {
+				Size = UDim2.new(1, 0, 1, 0),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ScrollBarThickness = 1,
+				ScrollBarImageColor3 = Theme:GetColor("Accent"),
+				CanvasSize = UDim2.new(0, 0, 0, 0),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollingDirection = Enum.ScrollingDirection.Y,
+				LayoutOrder = index,
+				Parent = page.ColumnsHolder,
+			})
+			U.List(scroll, 8)
+			U.New("UIPadding", {
+				PaddingRight = UDim.new(0, 2),
+				Parent = scroll,
+			})
+			page.Columns[index] = scroll
+		end
+		page.Scroll = page.Columns[1]
+
 		table.insert(self.Pages, page)
 		return page
 	end
 
+	function Internal.TabMethods:CreateSubtabBar()
+		local bar = U.New("Frame", {
+			Size = UDim2.new(1, 0, 0, barHeight),
+			BackgroundTransparency = 1,
+			Visible = false,
+			ZIndex = 6,
+			Parent = self.Content,
+		})
+		U.New("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalFlex = Enum.UIFlexAlignment.Fill,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 6),
+			Parent = bar,
+		})
+		U.New("UIPadding", {
+			PaddingLeft = UDim.new(0, 6),
+			PaddingRight = UDim.new(0, 6),
+			PaddingTop = UDim.new(0, 7),
+			Parent = bar,
+		})
+		self.SubtabBar = bar
+		return bar
+	end
+
 	function Internal.TabMethods:CreateSubtabPill(name, page)
 		local pill = U.New("TextButton", {
-			Size = UDim2.fromOffset(0, 26),
-			AutomaticSize = Enum.AutomaticSize.X,
-			Position = UDim2.fromOffset(0, 0),
-			BackgroundColor3 = Theme:GetColor("Surface"),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 20),
+			BackgroundColor3 = Theme:GetColor("PageBackground"),
+			BorderSizePixel = 2,
 			Text = "",
 			AutoButtonColor = false,
-			Parent = self.SubtabPills,
+			Parent = self.SubtabBar,
 		})
-		U.Corner(pill, 6)
-		U.Padding(pill, 10, 11, 0)
+		Theme:Bind(pill, "BackgroundColor3", "PageBackground")
+		Theme:Bind(pill, "BorderColor3", "Border")
 		local label = U.New("TextLabel", {
-			Size = UDim2.new(1, 0, 1, 0),
-			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Text = tostring(name),
-			TextSize = 12,
+			TextSize = 11,
 			Font = Theme.Font,
+			TextTransparency = 0.5,
 			Parent = pill,
 		})
-		Theme:Bind(label, "TextColor3", "TextMuted")
+		Theme:Bind(label, "TextColor3", "Text")
+		U.TextStroke(label)
 		pill:SetAttribute("PageName", tostring(name))
 		U.Connect(pill.MouseButton1Click, function()
 			self:SelectPage(page, name)
 		end)
 		return pill
+	end
+
+	function Internal.TabMethods:AddSubTab(name)
+		if not self.HasSubtabs then
+			self.HasSubtabs = true
+			self:CreateSubtabBar()
+			self.SubtabBar.Visible = true
+			local first = { Name = "General", Page = self.Page }
+			table.insert(self.Subtabs, first)
+			first.Pill = self:CreateSubtabPill("General", self.Page)
+		end
+		local page = self:CreatePage(name)
+		page.Frame.Position = UDim2.fromOffset(0, barHeight)
+		page.Frame.Size = UDim2.new(1, 0, 1, -barHeight)
+		local entry = { Name = name, Page = page }
+		table.insert(self.Subtabs, entry)
+		entry.Pill = self:CreateSubtabPill(name, page)
+		self:SelectPage(page, name)
+		return setmetatable({ Window = self.Window, Name = name, Page = page, Tab = self }, { __index = Internal.SubtabMethods })
+	end
+
+	Internal.SubtabMethods = {}
+
+	function Internal.SubtabMethods:AddSection(name, options)
+		return Internal.CreateSection(self.Tab, name, options)
+	end
+
+	function Internal.SubtabMethods:Select()
+		self.Tab:SelectPage(self.Page, self.Name)
+	end
+
+	function Internal.SubtabMethods:Section(data)
+		data = data or {}
+		return self:AddSection(data.Name or data.name, { Column = data.Side or data.side })
+	end
+
+	function Internal.SubtabMethods:ScrollableSection(data)
+		data = data or {}
+		return self:AddSection(data.Name or data.name, {
+			Column = data.Side or data.side,
+			Height = data.Size or data.size or 150,
+		})
+	end
+
+	function Internal.SubtabMethods:MultiSection(data)
+		data = data or {}
+		local names = data.Sections or data.sections or { "Section 1", "Section 2" }
+		local sections = {}
+		for _, name in ipairs(names) do
+			table.insert(sections, self:AddSection(name, { Column = data.Side or data.side }))
+		end
+		return unpack(sections)
 	end
 
 	function Internal.TabMethods:SelectPage(page, name)
@@ -2124,16 +2362,17 @@ do
 		for _, entry in ipairs(self.Subtabs) do
 			if entry.Pill then
 				local active = entry.Page == page
-				U.Tween(entry.Pill, { BackgroundTransparency = active and 0 or 1 }, 0.15)
+				U.Tween(entry.Pill, { BackgroundColor3 = active and Theme:GetColor("Accent") or Theme:GetColor("PageBackground") }, 0.12)
 				local label = entry.Pill:FindFirstChildOfClass("TextLabel")
 				if label then
 					U.Tween(label, {
-						TextColor3 = active and Theme:GetColor("Text") or Theme:GetColor("TextMuted"),
-					}, 0.15)
+						TextColor3 = active and Theme:GetColor("AccentText") or Theme:GetColor("Text"),
+						TextTransparency = active and 0 or 0.5,
+					}, 0.12)
 				end
 			end
 		end
-		U.Tween(page.Frame, { GroupTransparency = 0 }, 0.18)
+		U.Tween(page.Frame, { GroupTransparency = 0 }, 0.15)
 	end
 
 	------------------------------------------------------------------
@@ -2142,12 +2381,12 @@ do
 
 	Internal.WindowMethods = {}
 
-	function Internal.WindowMethods:AddTab(name, opts)
-		opts = opts or {}
+	function Internal.WindowMethods:AddTab(name, options)
+		options = options or {}
 		local tab = {
 			Window = self,
-			Name = name or "Tab",
-			Options = opts,
+			Name = name or "Page",
+			Options = options,
 			Sections = {},
 			Subtabs = {},
 			Pages = {},
@@ -2156,88 +2395,99 @@ do
 		setmetatable(tab, { __index = Internal.TabMethods })
 
 		local button = U.New("TextButton", {
-			Size = UDim2.new(1, 0, 0, 32),
-			BackgroundColor3 = Theme:GetColor("Surface"),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 1, 0),
+			BackgroundColor3 = Theme:GetColor("PageBackground"),
+			BorderSizePixel = 2,
 			Text = "",
 			AutoButtonColor = false,
-			Parent = self.TabList,
+			LayoutOrder = #self.Tabs + 1,
+			Parent = self.PageBar,
 		})
-		U.Corner(button, 6)
-		local stripe = U.New("Frame", {
-			Size = UDim2.fromOffset(3, 16),
-			Position = UDim2.new(0, 4, 0.5, -8),
+		Theme:Bind(button, "BackgroundColor3", "PageBackground")
+		Theme:Bind(button, "BorderColor3", "Border")
+		U.New("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(108, 108, 108)),
+			}),
+			Parent = button,
+		})
+		local label = U.New("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = tostring(name),
+			TextSize = 12,
+			Font = Theme.Font,
+			TextTransparency = 0.5,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = button,
+		})
+		Theme:Bind(label, "TextColor3", "Text")
+		U.TextStroke(label)
+		local hide = U.New("Frame", {
+			Size = UDim2.new(1, 0, 0, 2),
+			Position = UDim2.new(0, 0, 1, -2),
 			BackgroundColor3 = Theme:GetColor("Accent"),
 			BorderSizePixel = 0,
 			Visible = false,
 			Parent = button,
 		})
-		U.Corner(stripe, 2)
-		Theme:Bind(stripe, "BackgroundColor3", "Accent")
-		local label = U.New("TextLabel", {
-			Size = UDim2.new(1, -22, 1, 0),
-			Position = UDim2.fromOffset(16, 0),
-			BackgroundTransparency = 1,
-			Text = tostring(name),
-			TextSize = 13,
-			Font = Theme.Font,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Parent = button,
-		})
-		Theme:Bind(label, "TextColor3", "TextMuted")
+		Theme:Bind(hide, "BackgroundColor3", "Accent")
 
-		button.LayoutOrder = #self.Tabs + 1
 		tab.Button = button
-		tab.Stripe = stripe
+		tab.Stripe = hide
 		tab.Label = label
+		tab.Content = self.Content
 		tab.Page = tab:CreatePage("Main")
 
-		local contentArea = self.Content
-		tab.Content = contentArea
-
-		local subtabBar = U.New("Frame", {
-			Size = UDim2.new(1, 0, 0, 30),
-			BackgroundTransparency = 1,
-			Visible = false,
-			ZIndex = 6,
-			Parent = contentArea,
-		})
-		local subtabPills = U.New("Frame", {
-			Size = UDim2.new(1, 0, 0, 26),
-			BackgroundTransparency = 1,
-			Parent = subtabBar,
-		})
-		U.List(subtabPills, 4, true)
-		tab.SubtabBar = subtabBar
-		tab.SubtabPills = subtabPills
-
-		tab.Page.Frame.Parent = contentArea
-		local scroll = tab.Page.Scroll
-		scroll.Parent = tab.Page.Frame
 		table.insert(self.Tabs, tab)
 		table.insert(self.TabButtons, button)
 
-		U.Connect(button.MouseEnter, function()
-			if self.SelectedTab ~= tab then
-				U.Tween(button, { BackgroundColor3 = Theme:GetColor("SurfaceAlt"), BackgroundTransparency = 0 }, 0.12)
-			end
-		end)
-		U.Connect(button.MouseLeave, function()
-			if self.SelectedTab ~= tab then
-				U.Tween(button, { BackgroundTransparency = 1 }, 0.12)
-			end
-		end)
 		U.Connect(button.MouseButton1Click, function()
 			self:SelectTab(tab)
 		end)
 
-		if not self.SelectedTab
-			or (self.SettingsTab ~= nil and self.SelectedTab == self.SettingsTab and tab ~= self.SettingsTab) then
+		if not self.SelectedTab or (self.SettingsTab and self.SelectedTab == self.SettingsTab and tab ~= self.SettingsTab) then
 			self:SelectTab(tab)
 		end
 		return tab
+	end
+
+	Internal.TabMethods.Section = function(self, data)
+		data = data or {}
+		return self:AddSection(data.Name or data.name, { Column = data.Side or data.side })
+	end
+
+	Internal.TabMethods.MultiSection = function(self, data)
+		data = data or {}
+		local names = data.Sections or data.sections or { "Section 1", "Section 2" }
+		local sections = {}
+		for _, name in ipairs(names) do
+			table.insert(sections, self:AddSection(name, { Column = data.Side or data.side }))
+		end
+		return unpack(sections)
+	end
+
+	Internal.TabMethods.ScrollableSection = function(self, data)
+		data = data or {}
+		return self:AddSection(data.Name or data.name, {
+			Column = data.Side or data.side,
+			Height = data.Size or data.size or 150,
+		})
+	end
+
+	Internal.TabMethods.SubPage = function(self, data)
+		data = data or {}
+		return self:AddSubTab(data.Name or data.name)
+	end
+
+	function Internal.WindowMethods:Page(data)
+		data = data or {}
+		return self:AddTab(data.Name or data.name, {
+			Columns = data.Columns or data.columns,
+			SubTabs = data.SubTabs or data.subtabs,
+		})
 	end
 
 	function Internal.WindowMethods:SelectTab(tab)
@@ -2255,27 +2505,24 @@ do
 			local active = candidate == tab
 			candidate.Page.Frame.Visible = active
 			candidate.Stripe.Visible = active
-			U.Tween(candidate.Button, {
-				BackgroundTransparency = active and 0 or 1,
-				BackgroundColor3 = active and Theme:GetColor("SurfaceHigh") or Theme:GetColor("Surface"),
-			}, 0.15)
 			U.Tween(candidate.Label, {
-				TextColor3 = active and Theme:GetColor("Text") or Theme:GetColor("TextMuted"),
-			}, 0.15)
+				TextColor3 = active and Theme:GetColor("Accent") or Theme:GetColor("Text"),
+				TextTransparency = active and 0 or 0.5,
+			}, 0.12)
+			U.Tween(candidate.Button, {
+				BackgroundColor3 = active and Theme:GetColor("Inline") or Theme:GetColor("PageBackground"),
+			}, 0.12)
 		end
 		local page = tab:GetCurrentPage()
 		for _, candidate in ipairs(tab.Pages) do
 			candidate.Frame.Visible = candidate == page
 		end
 		if page then
-			page.Frame.GroupTransparency = 0.6
-			page.Frame.Position = UDim2.fromOffset(6, 0)
-			U.Tween(page.Frame, { GroupTransparency = 0, Position = UDim2.fromOffset(0, 0) }, 0.2)
+			page.Frame.GroupTransparency = 0.5
+			U.Tween(page.Frame, { GroupTransparency = 0 }, 0.18)
 		end
 		self:ClosePopup()
-		if Internal.RefreshKeybindList then
-			Internal.RefreshKeybindList()
-		end
+		if Internal.RefreshKeybindList then Internal.RefreshKeybindList() end
 	end
 
 	function Internal.WindowMethods:GetTab(name)
@@ -2290,17 +2537,24 @@ do
 	end
 
 	function Internal.WindowMethods:SetSubtitle(text)
-		self.SubtitleLabel.Text = tostring(text)
+		self.Subtitle = tostring(text)
+		if self.SubtitleLabel then
+			self.SubtitleLabel.Text = self.Subtitle
+		end
 	end
 
-	function Internal.WindowMethods:Notify(opts)
-		return Internal.Notify(opts)
+	function Internal.WindowMethods:Notify(options)
+		return Internal.Notify(options)
 	end
 
 	function Internal.WindowMethods:Toggle(state)
 		if state == nil then state = not self.Visible end
 		self.Visible = state
 		self.ScreenGui.Enabled = state
+	end
+
+	function Internal.WindowMethods:SetOpen(state)
+		self:Toggle(state)
 	end
 
 	function Internal.WindowMethods:Show()
@@ -2316,22 +2570,20 @@ do
 		if self.Minimized == state then return end
 		self.Minimized = state
 		local size = self.Root.Size
-		local width = size.X.Offset
-		if self.Minimized then
+		if state then
 			self.SavedHeight = size.Y.Offset
-			self.Body.Visible = false
-			U.Tween(self.Root, { Size = UDim2.fromOffset(width, 46) }, 0.22)
+			self.Inline.Visible = false
+			U.Tween(self.Root, { Size = UDim2.fromOffset(size.X.Offset, 20) }, 0.18)
 		else
-			self.Body.Visible = true
-			U.Tween(self.Root, { Size = UDim2.fromOffset(width, self.SavedHeight or 460) }, 0.22)
+			self.Inline.Visible = true
+			U.Tween(self.Root, { Size = UDim2.fromOffset(size.X.Offset, self.SavedHeight or 600) }, 0.18)
 		end
 	end
 
 	function Internal.WindowMethods:Collapse(state)
 		if state == nil then state = not self.Collapsed end
 		self.Collapsed = state
-		self.Content.Visible = not state
-		U.Tween(self.Content, { BackgroundTransparency = state and 1 or 0 }, 0.15)
+		self.Inline.Visible = not state
 	end
 
 	function Internal.WindowMethods:Fullscreen(state)
@@ -2344,12 +2596,12 @@ do
 			U.Tween(self.Root, {
 				Size = UDim2.fromOffset(viewport.X - 24, viewport.Y - 24),
 				Position = UDim2.fromScale(0.5, 0.5),
-			}, 0.2)
+			}, 0.18)
 		else
 			U.Tween(self.Root, {
-				Size = self.SavedSize or UDim2.fromOffset(640, 460),
+				Size = self.SavedSize or UDim2.fromOffset(560, 600),
 				Position = self.SavedPosition or UDim2.fromScale(0.5, 0.5),
-			}, 0.2)
+			}, 0.18)
 		end
 	end
 
@@ -2369,25 +2621,23 @@ do
 	end
 
 	function Internal.WindowMethods:SetToggleKey(key)
-		self.ToggleKey = U.KeyFromName(key) or key or Enum.KeyCode.RightShift
+		self.ToggleKey = U.KeyFromName(key) or key or Enum.KeyCode.Z
+		if self.ToggleHint then
+			self.ToggleHint.Text = "[" .. U.KeyName(self.ToggleKey) .. "]"
+		end
 	end
 
 	function Internal.WindowMethods:SetMobile(enabled)
 		self.Mobile = enabled
 		local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 		if enabled then
-			self:SetScale(U.Clamp(math.min(viewport.X / 700, viewport.Y / 520), 0.55, 0.95))
+			self:SetScale(U.Clamp(math.min(viewport.X / 620, viewport.Y / 660), 0.55, 0.95))
 		else
 			self:SetScale(1)
 		end
 	end
 
 	function Internal.WindowMethods:Destroy()
-		for _, tab in ipairs(self.Tabs) do
-			for _, page in ipairs(tab.Pages) do
-				if page.Frame then page.Frame:Destroy() end
-			end
-		end
 		if self.ScreenGui then self.ScreenGui:Destroy() end
 		if self.Blur then self.Blur:Destroy() end
 		State.Windows[self] = nil
@@ -2409,42 +2659,59 @@ do
 
 	function Internal.WindowMethods:FlashElement(element)
 		if not element or not element.Frame then return end
-		local page = element.Page or (element.Container and element.Container.Tab and element.Container.Tab:GetCurrentPage())
-		if element.Tab then
-			self:SelectTab(element.Tab)
+		local tab = element.Tab or (element.Container and element.Container.Tab)
+		if tab then
+			self:SelectTab(tab)
+			if element.Container and element.Container.Page and element.Container.Page ~= tab:GetCurrentPage() then
+				for _, entry in ipairs(tab.Subtabs) do
+					if entry.Page == element.Container.Page then
+						tab:SelectPage(entry.Page, entry.Name)
+						break
+					end
+				end
+			end
 		end
 		task.defer(function()
 			local frame = element.Frame
 			if not frame or not frame.Parent then return end
-			local tab = element.Tab
-			local scroll = tab and tab:GetCurrentPage() and tab:GetCurrentPage().Scroll
+			local scroll = frame.Parent
+			while scroll do
+				local ok, isScroll = pcall(function()
+					return scroll:IsA("ScrollingFrame")
+				end)
+				if not ok then
+					scroll = nil
+					break
+				end
+				if isScroll then break end
+				scroll = scroll.Parent
+			end
 			if scroll then
 				local y = frame.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - 60
-				U.Tween(scroll, { CanvasPosition = Vector2.new(0, math.max(0, y)) }, 0.25)
+				U.Tween(scroll, { CanvasPosition = Vector2.new(0, math.max(0, y)) }, 0.2)
 			end
-			local original = frame.BackgroundTransparency
-			frame.BackgroundColor3 = Theme:GetColor("Accent")
-			frame.BackgroundTransparency = 0.7
-			task.delay(0.18, function()
-				if frame and frame.Parent then
-					frame.BackgroundTransparency = original
-				end
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 1
+			stroke.Color = Theme:GetColor("Accent")
+			stroke.Parent = frame
+			task.delay(0.7, function()
+				if stroke then stroke:Destroy() end
 			end)
 		end)
 	end
 
 	------------------------------------------------------------------
-	-- Window creation
+	-- Window creation (Thugsense layout)
 	------------------------------------------------------------------
 
-	function Internal.CreateWindow(opts)
-		opts = opts or {}
+	function Internal.CreateWindow(options)
+		options = options or {}
 		local UIS = Services.UserInputService
 		local win = {
-			Options = opts,
-			Title = opts.Title or "BuffyUI",
-			Subtitle = opts.Subtitle or ("v" .. Internal.Version),
-			ToggleKey = U.KeyFromName(opts.ToggleKey) or Enum.KeyCode.RightShift,
+			Options = options,
+			Title = options.Title or options.Name or "BuffyUI",
+			Subtitle = options.Subtitle or ("v" .. Internal.Version),
+			ToggleKey = U.KeyFromName(options.ToggleKey) or Enum.KeyCode.Z,
 			Tabs = {},
 			TabButtons = {},
 			Elements = {},
@@ -2456,317 +2723,251 @@ do
 		}
 		setmetatable(win, { __index = Internal.WindowMethods })
 
-		win.ScreenGui = Internal.NewScreenGui(opts.Name or "Window", 9999)
+		win.ScreenGui = Internal.NewScreenGui(options.Name or "Window", 9999)
 		win.Root = U.New("Frame", {
-			Size = opts.Size or UDim2.fromOffset(660, 470),
+			Size = options.Size or UDim2.fromOffset(560, 600),
 			Position = UDim2.fromScale(0.5, 0.5),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			BackgroundTransparency = 1,
 			Parent = win.ScreenGui,
 		})
-		win.Scale = U.New("UIScale", { Scale = opts.Scale or 1, Parent = win.Root })
+		win.Scale = U.New("UIScale", { Scale = options.Scale or 1, Parent = win.Root })
 
 		win.Main = U.New("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Theme:GetColor("Background"),
-			BorderSizePixel = 0,
+			BorderSizePixel = 2,
 			ClipsDescendants = true,
 			Parent = win.Root,
 		})
 		Theme:Bind(win.Main, "BackgroundColor3", "Background")
-		U.Corner(win.Main)
-		U.Stroke(win.Main, "Outline", 1)
-
-		-- Topbar -----------------------------------------------------
-		win.Topbar = U.New("Frame", {
-			Size = UDim2.new(1, 0, 0, 46),
-			BackgroundTransparency = 1,
+		U.Outline(win.Main)
+		local accentStroke = U.New("UIStroke", {
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme:GetColor("Accent"),
 			Parent = win.Main,
 		})
-		local logo = U.New("Frame", {
-			Size = UDim2.fromOffset(24, 24),
-			Position = UDim2.fromOffset(14, 11),
-			BackgroundColor3 = Theme:GetColor("Accent"),
-			BorderSizePixel = 0,
-			Parent = win.Topbar,
-		})
-		U.Corner(logo, 7)
-		Theme:Bind(logo, "BackgroundColor3", "Accent")
-		local logoLabel = U.New("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Text = "B",
-			TextSize = 13,
-			Font = Theme.FontBold,
-			Parent = logo,
-		})
-		Theme:Bind(logoLabel, "TextColor3", "AccentText")
+		Theme:Bind(accentStroke, "Color", "Accent")
 
+		-- Title row ------------------------------------------------
+		win.Topbar = U.New("Frame", {
+			Size = UDim2.new(1, 0, 0, 19),
+			BackgroundTransparency = 1,
+			Active = true,
+			Parent = win.Main,
+		})
 		win.TitleLabel = U.New("TextLabel", {
-			Size = UDim2.fromOffset(260, 16),
-			Position = UDim2.fromOffset(46, 9),
+			Size = UDim2.new(1, -200, 1, 0),
+			Position = UDim2.fromOffset(6, 0),
 			BackgroundTransparency = 1,
 			Text = tostring(win.Title),
-			TextSize = 13,
-			Font = Theme.FontBold,
+			TextSize = 12,
+			Font = Theme.Font,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Parent = win.Topbar,
 		})
 		Theme:Bind(win.TitleLabel, "TextColor3", "Text")
+		U.TextStroke(win.TitleLabel)
+
 		win.SubtitleLabel = U.New("TextLabel", {
-			Size = UDim2.fromOffset(260, 12),
-			Position = UDim2.fromOffset(46, 24),
+			Size = UDim2.new(0, 150, 1, 0),
+			Position = UDim2.new(1, -198, 0, 0),
 			BackgroundTransparency = 1,
 			Text = tostring(win.Subtitle),
 			TextSize = 10,
 			Font = Theme.Font,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTransparency = 0.25,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextTransparency = 0.45,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			Parent = win.Topbar,
 		})
 		Theme:Bind(win.SubtitleLabel, "TextColor3", "TextMuted")
 
 		local controls = U.New("Frame", {
-			Size = UDim2.fromOffset(96, 24),
-			Position = UDim2.new(1, -14, 0, 11),
-			AnchorPoint = Vector2.new(1, 0),
+			Size = UDim2.fromOffset(52, 14),
+			Position = UDim2.new(1, -56, 0, 3),
 			BackgroundTransparency = 1,
 			Parent = win.Topbar,
 		})
-		U.List(controls, 4, true, Enum.HorizontalAlignment.Right)
-		if opts.Buttons ~= false then
-			local close = U.IconButton(controls, "close", function()
-				win:Toggle(false)
+		U.New("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 2),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = controls,
+		})
+
+		local function controlButton(text, order, callback, tooltip)
+			local button = U.New("TextButton", {
+				Size = UDim2.fromOffset(15, 13),
+				BackgroundColor3 = Theme:GetColor("Element"),
+				BorderSizePixel = 2,
+				Text = text,
+				TextSize = 10,
+				Font = Theme.Font,
+				AutoButtonColor = false,
+				LayoutOrder = order,
+				Parent = controls,
+			})
+			Theme:Bind(button, "BackgroundColor3", "Element")
+			Theme:Bind(button, "BorderColor3", "Border")
+			Theme:Bind(button, "TextColor3", "Text")
+			U.Connect(button.MouseEnter, function()
+				U.Tween(button, { BackgroundColor3 = Theme:GetColor("HoveredElement") }, 0.1)
 			end)
-			close.LayoutOrder = 3
-			local minimize = U.IconButton(controls, "minimize", function()
-				win:Minimize()
+			U.Connect(button.MouseLeave, function()
+				U.Tween(button, { BackgroundColor3 = Theme:GetColor("Element") }, 0.1)
 			end)
-			minimize.LayoutOrder = 2
-			Internal.AttachTooltip(close, "Close")
-			Internal.AttachTooltip(minimize, "Minimize")
+			U.Connect(button.MouseButton1Click, function()
+				U.SafeCall(callback)
+			end)
+			Internal.AttachTooltip(button, tooltip)
+			return button
 		end
 
-		local hint = U.New("TextLabel", {
-			Size = UDim2.fromOffset(120, 16),
-			Position = UDim2.new(1, -46, 0, 15),
-			AnchorPoint = Vector2.new(1, 0),
+		controlButton("-", 1, function()
+			win:Minimize()
+		end, "Minimize")
+		controlButton("O", 2, function()
+			win:Fullscreen()
+		end, "Fullscreen")
+		controlButton("x", 3, function()
+			win:Toggle(false)
+		end, "Close")
+
+		win.ToggleHint = U.New("TextLabel", {
+			Size = UDim2.fromOffset(56, 12),
+			Position = UDim2.new(1, -114, 0, 3),
 			BackgroundTransparency = 1,
-			Text = U.KeyName(win.ToggleKey),
+			Text = "[" .. U.KeyName(win.ToggleKey) .. "]",
 			TextSize = 10,
 			Font = Theme.Font,
-			TextTransparency = 0.5,
+			TextTransparency = 0.4,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Parent = win.Topbar,
 		})
-		Theme:Bind(hint, "TextColor3", "TextMuted")
-		win.ToggleHint = hint
+		Theme:Bind(win.ToggleHint, "TextColor3", "TextMuted")
 
-		-- Body split -------------------------------------------------
-		win.Body = U.New("Frame", {
-			Size = UDim2.new(1, 0, 1, -46),
-			Position = UDim2.fromOffset(0, 46),
-			BackgroundTransparency = 1,
+		-- Inline panel ---------------------------------------------
+		win.Inline = U.New("Frame", {
+			Size = UDim2.new(1, -14, 1, -27),
+			Position = UDim2.fromOffset(7, 20),
+			BackgroundColor3 = Theme:GetColor("Inline"),
+			BorderSizePixel = 2,
 			Parent = win.Main,
 		})
-		win.Sidebar = U.New("Frame", {
-			Size = UDim2.new(0, 172, 1, 0),
-			BackgroundColor3 = Theme:GetColor("Surface"),
-			BorderSizePixel = 0,
-			Parent = win.Body,
-		})
-		Theme:Bind(win.Sidebar, "BackgroundColor3", "Surface")
-		U.New("Frame", {
-			Size = UDim2.new(0, 1, 1, 0),
-			Position = UDim2.new(1, -1, 0, 0),
-			BackgroundColor3 = Theme:GetColor("Outline"),
-			BackgroundTransparency = 0.4,
-			BorderSizePixel = 0,
-			Parent = win.Sidebar,
+		Theme:Bind(win.Inline, "BackgroundColor3", "Inline")
+		Theme:Bind(win.Inline, "BorderColor3", "Outline")
+		U.New("UIStroke", {
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme:GetColor("Border"),
+			Parent = win.Inline,
 		})
 
-		win.TabList = U.New("ScrollingFrame", {
-			Size = UDim2.new(1, -12, 1, -114),
-			Position = UDim2.fromOffset(8, 8),
+		win.PageBar = U.New("Frame", {
+			Size = UDim2.new(1, -14, 0, 19),
+			Position = UDim2.fromOffset(7, 7),
 			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ScrollBarThickness = 0,
-			CanvasSize = UDim2.new(0, 0, 0, 0),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
-			Parent = win.Sidebar,
+			Parent = win.Inline,
 		})
-		U.List(win.TabList, 4)
+		U.New("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalFlex = Enum.UIFlexAlignment.Fill,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 6),
+			Parent = win.PageBar,
+		})
 
-		-- User card --------------------------------------------------
-		local card = U.New("Frame", {
-			Size = UDim2.new(1, -16, 0, 42),
-			Position = UDim2.new(0, 8, 1, -50),
-			BackgroundColor3 = Theme:GetColor("SurfaceAlt"),
-			BorderSizePixel = 0,
-			Parent = win.Sidebar,
-		})
-		Theme:Bind(card, "BackgroundColor3", "SurfaceAlt")
-		U.Corner(card, 8)
-		local avatar = U.New("ImageLabel", {
-			Size = UDim2.fromOffset(24, 24),
-			Position = UDim2.fromOffset(9, 9),
-			BackgroundColor3 = Theme:GetColor("SurfaceHigh"),
-			BorderSizePixel = 0,
-			Image = "rbxthumb://type=AvatarHeadShot&id=0&w=48&h=48",
-			Parent = card,
-		})
-		Theme:Bind(avatar, "BackgroundColor3", "SurfaceHigh")
-		U.Corner(avatar, 99)
-		local player = Services.Players.LocalPlayer
-		if player then
-			task.spawn(function()
-				local ok, url = pcall(function()
-					return Services.Players:GetUserThumbnailAsync(
-						player.UserId,
-						Enum.ThumbnailType.HeadShot,
-						Enum.ThumbnailSize.Size48x48
-					)
-				end)
-				if ok and url and avatar.Parent then
-					avatar.Image = url
-				end
-			end)
-		end
-		local nameLabel = U.New("TextLabel", {
-			Size = UDim2.new(1, -50, 0, 14),
-			Position = UDim2.fromOffset(40, 7),
-			BackgroundTransparency = 1,
-			Text = player and player.DisplayName or "Player",
-			TextSize = 12,
-			Font = Theme.FontBold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Parent = card,
-		})
-		Theme:Bind(nameLabel, "TextColor3", "Text")
-		local tagLabel = U.New("TextLabel", {
-			Size = UDim2.new(1, -50, 0, 12),
-			Position = UDim2.fromOffset(40, 21),
-			BackgroundTransparency = 1,
-			Text = "@" .. (player and player.Name or "player"),
-			TextSize = 10,
-			Font = Theme.Font,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTransparency = 0.3,
-			Parent = card,
-		})
-		Theme:Bind(tagLabel, "TextColor3", "TextMuted")
-
-		-- Content ----------------------------------------------------
 		win.Content = U.New("Frame", {
-			Size = UDim2.new(1, -172, 1, 0),
-			Position = UDim2.fromOffset(172, 0),
-			BackgroundTransparency = 1,
-			Parent = win.Body,
+			Size = UDim2.new(1, -14, 1, -33),
+			Position = UDim2.fromOffset(7, 26),
+			BackgroundColor3 = Theme:GetColor("Background"),
+			BorderSizePixel = 2,
+			Parent = win.Inline,
 		})
-		U.New("UIPadding", {
-			PaddingLeft = UDim.new(0, 12),
-			PaddingRight = UDim.new(0, 10),
-			PaddingTop = UDim.new(0, 10),
-			PaddingBottom = UDim.new(0, 10),
+		Theme:Bind(win.Content, "BackgroundColor3", "Background")
+		Theme:Bind(win.Content, "BorderColor3", "Border")
+		U.New("UIStroke", {
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme:GetColor("Outline"),
 			Parent = win.Content,
 		})
 
-		local searchBar = U.New("TextButton", {
-			Size = UDim2.new(1, -16, 0, 24),
-			Position = UDim2.new(0, 8, 1, -80),
-			BackgroundColor3 = Theme:GetColor("SurfaceAlt"),
-			BorderSizePixel = 0,
-			Text = "",
-			AutoButtonColor = false,
-			Parent = win.Sidebar,
-		})
-		Theme:Bind(searchBar, "BackgroundColor3", "SurfaceAlt")
-		U.Corner(searchBar, 6)
-		U.Padding(searchBar, 8, 9, 0)
-		local searchLabel = U.New("TextLabel", {
-			Size = UDim2.new(1, 0, 1, 0),
+		-- Search shortcut in the title bar --------------------------
+		local searchButton = U.New("TextButton", {
+			Size = UDim2.fromOffset(72, 12),
+			Position = UDim2.new(1, -188, 0, 3),
 			BackgroundTransparency = 1,
-			Text = "Search  Ctrl+K",
-			TextSize = 10,
+			Text = "search  ctrl+k",
+			TextSize = 9,
 			Font = Theme.Font,
-			TextTransparency = 0.25,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = searchBar,
+			TextTransparency = 0.45,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			AutoButtonColor = false,
+			Parent = win.Topbar,
 		})
-		Theme:Bind(searchLabel, "TextColor3", "TextMuted")
-		U.Connect(searchBar.MouseButton1Click, function()
+		Theme:Bind(searchButton, "TextColor3", "TextMuted")
+		U.Connect(searchButton.MouseButton1Click, function()
 			if Internal.OpenPalette then Internal.OpenPalette(win) end
 		end)
 
-		-- Resize handle ---------------------------------------------
+		-- Resize handle --------------------------------------------
 		win.ResizeHandle = U.New("TextButton", {
-			Size = UDim2.fromOffset(16, 16),
-			Position = UDim2.new(1, -4, 1, -4),
+			Size = UDim2.fromOffset(10, 10),
+			Position = UDim2.new(1, -2, 1, -2),
 			AnchorPoint = Vector2.new(1, 1),
 			BackgroundTransparency = 1,
 			Text = "",
 			AutoButtonColor = false,
-			Visible = opts.Resizable ~= false,
+			Visible = options.Resizable ~= false,
 			ZIndex = 10,
 			Parent = win.Main,
 		})
 		for index = 1, 3 do
 			local bar = U.New("Frame", {
-				Size = UDim2.fromOffset(2, 8),
-				Position = UDim2.fromOffset(14 - index * 4, 14 - index * 4),
+				Size = UDim2.fromOffset(1, 7),
+				Position = UDim2.fromOffset(8 - index * 3, 8 - index * 3),
 				Rotation = -45,
-				BackgroundColor3 = Theme:GetColor("TextMuted"),
-				BackgroundTransparency = 0.55,
+				BackgroundColor3 = Theme:GetColor("Text"),
+				BackgroundTransparency = 0.6,
 				BorderSizePixel = 0,
 				Parent = win.ResizeHandle,
 			})
-			Theme:Bind(bar, "BackgroundColor3", "TextMuted")
+			Theme:Bind(bar, "BackgroundColor3", "Text")
 		end
 
-		-- Optional blur ---------------------------------------------
-		if opts.Blur then
-			win.Blur = U.New("BlurEffect", {
-				Size = 16,
-				Enabled = true,
-				Parent = Services.Lighting,
-			})
+		if options.Blur then
+			win.Blur = U.New("BlurEffect", { Size = 16, Enabled = true, Parent = Services.Lighting })
 		end
 
-		-- Interaction -----------------------------------------------
+		-- Drag / resize --------------------------------------------
 		local dragging = false
 		local dragStart = Vector2.new()
 		local startPosition = UDim2.new()
-		local function beginDrag(input)
-			if input.UserInputType ~= Enum.UserInputType.MouseButton1
-				and input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-			dragging = true
-			dragStart = UIS:GetMouseLocation()
-			startPosition = win.Root.Position
-		end
-		U.Connect(win.Topbar.InputBegan, beginDrag)
-		U.Connect(win.Topbar.InputEnded, function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = false
-			end
-		end)
-
+		local startSize = UDim2.new()
 		local resizing = false
 		local resizeStart = Vector2.new()
-		local startSize = UDim2.new()
-		U.Connect(win.ResizeHandle.InputBegan, function(input)
-			if input.UserInputType ~= Enum.UserInputType.MouseButton1
-				and input.UserInputType ~= Enum.UserInputType.Touch then
-				return
+
+		U.Connect(win.Topbar.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				dragStart = UIS:GetMouseLocation()
+				startPosition = win.Root.Position
 			end
-			resizing = true
-			resizeStart = UIS:GetMouseLocation()
-			startSize = win.Root.Size
+		end)
+		U.Connect(win.ResizeHandle.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				resizing = true
+				resizeStart = UIS:GetMouseLocation()
+				startSize = win.Root.Size
+			end
 		end)
 		U.Connect(UIS.InputEnded, function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -2782,26 +2983,25 @@ do
 			end
 			if dragging then
 				local delta = UIS:GetMouseLocation() - dragStart
-				local newX = startPosition.X.Offset + delta.X
-				local newY = startPosition.Y.Offset + delta.Y
 				local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 				local width = win.Root.AbsoluteSize.X
-				newX = U.Clamp(newX, -width + 60, viewport.X - 60)
-				newY = U.Clamp(newY, 0, viewport.Y - 40)
-				win.Root.Position = UDim2.fromOffset(newX, newY)
+				win.Root.Position = UDim2.fromOffset(
+					U.Clamp(startPosition.X.Offset + delta.X, -width + 60, viewport.X - 60),
+					U.Clamp(startPosition.Y.Offset + delta.Y, 0, viewport.Y - 40)
+				)
 			elseif resizing then
 				local delta = UIS:GetMouseLocation() - resizeStart
-				local width = math.max(520, startSize.X.Offset + delta.X / win.Scale.Scale)
-				local height = math.max(340, startSize.Y.Offset + delta.Y / win.Scale.Scale)
-				win.Root.Size = UDim2.fromOffset(width, height)
+				win.Root.Size = UDim2.fromOffset(
+					math.max(420, startSize.X.Offset + delta.X / win.Scale.Scale),
+					math.max(260, startSize.Y.Offset + delta.Y / win.Scale.Scale)
+				)
 			end
 		end)
 
-		-- Global key handling ---------------------------------------
+		-- Keys -----------------------------------------------------
 		U.Connect(UIS.InputBegan, function(input, gameProcessed)
 			if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-			if gameProcessed then return end
-			if UIS:GetFocusedTextBox() then return end
+			if gameProcessed or UIS:GetFocusedTextBox() then return end
 			if input.KeyCode == win.ToggleKey and not Internal.IsBlacklisted(input.KeyCode) then
 				win:Toggle()
 			elseif input.KeyCode == Enum.KeyCode.K
@@ -2811,22 +3011,22 @@ do
 			end
 		end)
 
-		-- Responsive ------------------------------------------------
+		-- Responsive -----------------------------------------------
 		local camera = workspace.CurrentCamera
 		if camera then
 			U.Connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
 				local viewport = camera.ViewportSize
-				local rootSize = win.Root.Size
-				if rootSize.X.Offset > viewport.X * 0.95 then
-					win.Root.Size = UDim2.fromOffset(viewport.X * 0.95, rootSize.Y.Offset)
+				local size = win.Root.Size
+				if size.X.Offset > viewport.X * 0.95 then
+					win.Root.Size = UDim2.fromOffset(viewport.X * 0.95, size.Y.Offset)
 				end
 			end)
 		end
 
-		if opts.Mobile == nil then
-			opts.Mobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
+		if options.Mobile == nil then
+			options.Mobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
 		end
-		if opts.Mobile then
+		if options.Mobile then
 			win:SetMobile(true)
 		end
 
@@ -3319,38 +3519,49 @@ do
 		local opts = el.Options
 		el.Value = opts.Default == true
 		el.Default = el.Value
-		local row, content = Internal.CreateRow(el, 34)
-		Internal.RowLabel(content, opts.Name or "Toggle", 52)
+		local row = Internal.CreateRow(el, 22)
 
 		local switch = U.New("Frame", {
-			Size = UDim2.fromOffset(34, 18),
-			Position = UDim2.new(1, -34, 0.5, -9),
-			BackgroundColor3 = Theme:GetColor("SurfaceHigh"),
-			BorderSizePixel = 0,
-			Parent = content,
+			Size = UDim2.fromOffset(10, 10),
+			Position = UDim2.new(0, 0, 0.5, -5),
+			BackgroundColor3 = Theme:GetColor("Element"),
+			BorderSizePixel = 2,
+			Parent = el.Content,
 		})
-		U.Corner(switch, 9)
-		local knob = U.New("Frame", {
-			Size = UDim2.fromOffset(14, 14),
-			Position = UDim2.fromOffset(2, 2),
-			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-			BorderSizePixel = 0,
-			Parent = switch,
+		U.Outline(switch)
+
+		local label = U.New("TextLabel", {
+			Size = UDim2.new(1, -17, 1, 0),
+			Position = UDim2.fromOffset(17, 0),
+			BackgroundTransparency = 1,
+			Text = opts.Name or "Toggle",
+			TextSize = 12,
+			Font = Theme.Font,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTransparency = 0.45,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = el.Content,
 		})
-		U.Corner(knob, 9)
+		Theme:Bind(label, "TextColor3", "Text")
+		U.TextStroke(label)
 
 		local function refresh()
 			local on = el.Value == true
 			U.Tween(switch, {
-				BackgroundColor3 = on and Theme:GetColor("Accent") or Theme:GetColor("SurfaceHigh"),
-			}, 0.14)
-			U.Tween(knob, {
-				Position = UDim2.fromOffset(on and 18 or 2, 2),
-				BackgroundColor3 = on and Theme:GetColor("AccentText") or Color3.fromRGB(230, 232, 240),
-			}, 0.2, Enum.EasingStyle.Back)
+				BackgroundColor3 = on and Theme:GetColor("Accent") or Theme:GetColor("Element"),
+			}, 0.12)
+			U.Tween(label, { TextTransparency = on and 0 or 0.45 }, 0.12)
 		end
 		el.Refresh = refresh
 		refresh()
+
+		U.Connect(row.MouseEnter, function()
+			if el.Value then return end
+			U.Tween(switch, { BackgroundColor3 = Theme:GetColor("HoveredElement") }, 0.1)
+		end)
+		U.Connect(row.MouseLeave, function()
+			refresh()
+		end)
 
 		U.Connect(row.MouseButton1Click, function()
 			if el.EffectiveDisabled then return end
@@ -3438,49 +3649,49 @@ do
 		end
 		el.Decimals = decimals
 
-		local row, content = Internal.CreateRow(el, 46)
-		local label = Internal.RowLabel(content, opts.Name or "Slider", 80)
-		label.Size = UDim2.new(1, -80, 0, 16)
-		label.Position = UDim2.fromOffset(0, 5)
-		local valueLabel = U.New("TextLabel", {
-			Size = UDim2.new(0, 70, 0, 16),
-			Position = UDim2.new(1, -70, 0, 5),
-			BackgroundTransparency = 1,
-			Text = "0",
-			TextSize = 11,
-			Font = Theme.FontBold,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			Parent = content,
-		})
-		Theme:Bind(valueLabel, "TextColor3", "TextMuted")
+		local row, content = Internal.CreateRow(el, 33)
+		local label = Internal.RowLabel(content, opts.Name or "Slider", 0)
+		label.Size = UDim2.new(1, 0, 0, 13)
+		label.Position = UDim2.fromOffset(0, 0)
 
-		local track = U.New("Frame", {
-			Size = UDim2.new(1, 0, 0, 5),
-			Position = UDim2.new(0, 0, 1, -18),
-			BackgroundColor3 = Theme:GetColor("SurfaceHigh"),
-			BorderSizePixel = 0,
+		local track = U.New("TextButton", {
+			Size = UDim2.new(1, 0, 0, 13),
+			Position = UDim2.new(0, 0, 1, -1),
+			AnchorPoint = Vector2.new(0, 1),
+			BackgroundColor3 = Theme:GetColor("Element"),
+			BorderSizePixel = 2,
+			Text = "",
+			AutoButtonColor = false,
 			Parent = content,
 		})
-		U.Corner(track, 3)
+		U.Outline(track)
 		local fill = U.New("Frame", {
 			Size = UDim2.new(0, 0, 1, 0),
 			BackgroundColor3 = Theme:GetColor("Accent"),
 			BorderSizePixel = 0,
 			Parent = track,
 		})
-		U.Corner(fill, 3)
 		Theme:Bind(fill, "BackgroundColor3", "Accent")
-		local knob = U.New("Frame", {
-			Size = UDim2.fromOffset(12, 12),
-			Position = UDim2.new(0, 0, 0.5, 0),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = Theme:GetColor("Accent"),
-			BorderSizePixel = 0,
+		U.New("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 100, 100)),
+			}),
+			Parent = fill,
+		})
+		local valueLabel = U.New("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = "0",
+			TextSize = 11,
+			Font = Theme.Font,
 			Parent = track,
 		})
-		U.Corner(knob, 9)
-		Theme:Bind(knob, "BackgroundColor3", "Accent")
-		U.Stroke(knob, "Background", 2)
+		Theme:Bind(valueLabel, "TextColor3", "Text")
+		U.TextStroke(valueLabel)
+
+		local knob = nil
 
 		local function snap(value)
 			value = U.Clamp(value, min, max)
@@ -3495,7 +3706,6 @@ do
 			local fraction = (value - min) / (max - min)
 			fraction = U.Clamp(fraction, 0, 1)
 			U.Tween(fill, { Size = UDim2.new(fraction, 0, 1, 0) }, 0.08)
-			U.Tween(knob, { Position = UDim2.new(fraction, 0, 0.5, 0) }, 0.08)
 			valueLabel.Text = U.FormatNumber(value, decimals) .. suffix
 		end
 		el.Refresh = refresh
@@ -3743,7 +3953,6 @@ do
 			end
 		end
 
-		el.OptionsData = U.NormalizeOptions(el.Options.Options or el.Options.Items or {})
 		render()
 		el.ClosePopup = close
 		el.ShowOptions = render
@@ -4145,8 +4354,16 @@ do
 			end)
 		end)
 
-		function el:Set(key, silent)
-			self.Key = U.KeyFromName(key)
+		function el:Set(value, silent)
+			-- booleans change the held/toggled state, anything else rebinds the key
+			if type(value) == "boolean" then
+				self.Value = value
+				refresh()
+				if not silent then self:Fire(value, self.Key) end
+				Internal.RefreshDependencies()
+				return self
+			end
+			self.Key = U.KeyFromName(value)
 			if self.Flag then
 				State.Flags[self.Flag] = self.Key and U.KeyName(self.Key) or nil
 			end
@@ -5438,7 +5655,7 @@ do
 	Internal.SettingsWindows = {}
 
 	function Internal.BuildSettingsTab(win)
-		local tab = win:AddTab("Settings")
+		local tab = win:AddTab("Settings", { Columns = 1 })
 		tab.Button.LayoutOrder = 9999
 		table.insert(State.Windows, win)
 		Internal.SettingsWindows[win] = true
@@ -5456,7 +5673,7 @@ do
 		local interface = tab:AddSection("Interface")
 		interface:AddDropdown({
 			Name = "Theme",
-			Options = { "Dark", "Midnight", "Light", "Rose", "Emerald" },
+			Options = { "Thugsense", "Dark", "Midnight", "Light", "Rose", "Emerald" },
 			Default = Theme.Preset,
 			Flag = "__Theme",
 			Callback = function(value)
@@ -6824,6 +7041,316 @@ do
 			Name = "Refresh capabilities",
 			Callback = describe,
 		})
+	end
+end
+--[[ BuffyUI / Thugsense-compatible API shim.
+     Lets scripts written for the Thugsense library run on top of BuffyUI
+     while keeping every extra feature (dependencies, configs, palette...). ]]
+do
+	local U = Internal.Util
+	local Theme = Internal.Theme
+	local State = Internal.State
+
+	-- Theme keys as color fields (Library.Theme.Background, etc.)
+	if getmetatable(Theme) == nil then
+		setmetatable(Theme, {
+			__index = function(_, key)
+				return Theme.Colors[key]
+			end,
+		})
+	end
+
+	------------------------------------------------------------------
+	-- Window / page shims
+	------------------------------------------------------------------
+
+	function Library:Window(data)
+		data = data or {}
+		return Internal.CreateWindow({
+			Title = data.Name or data.name,
+			Size = data.Size or data.size,
+			SettingsTab = data.SettingsTab ~= false,
+			Resizable = data.Resizable ~= false,
+			ToggleKey = data.ToggleKey,
+		})
+	end
+
+	function Library:CreateUI(data)
+		return self:Window(data)
+	end
+
+	------------------------------------------------------------------
+	-- Element shims
+	------------------------------------------------------------------
+
+	function Internal.ElementMethods:Keybind(data)
+		data = data or {}
+		data.Name = data.Name or data.name
+		return Internal.CreateElement(self.Container, "keybind", data)
+	end
+
+	function Internal.ElementMethods:Colorpicker(data)
+		data = data or {}
+		data.Name = data.Name or data.name or "Color"
+		return Internal.CreateElement(self.Container, "colorpicker", data)
+	end
+
+	-- Thugsense spells it SetVisiblity
+	Internal.ElementMethods.SetVisibility = Internal.ElementMethods.SetVisible
+	Internal.ElementMethods.SetVisiblity = Internal.ElementMethods.SetVisible
+
+	-- keybind "mode" access used by old scripts
+	function Internal.ElementMethods:GetKeybind()
+		return self.Key, self.Mode
+	end
+
+	------------------------------------------------------------------
+	-- Notifications (both signatures)
+	------------------------------------------------------------------
+
+	function Library:Notification(a, b, c, d)
+		if type(a) == "table" then
+			return Internal.Notify(a)
+		end
+		local kind = "info"
+		if typeof(c) == "Color3" then
+			local r, g, bl = c.R, c.G, c.B
+			if g > r and g > bl then
+				kind = "success"
+			elseif r > g and r > bl then
+				kind = "error"
+			elseif r > 0.5 and g > 0.4 then
+				kind = "warning"
+			end
+		end
+		return Internal.Notify({
+			Title = tostring(a or "Notification"),
+			Duration = tonumber(b) or 4,
+			Type = kind,
+		})
+	end
+
+	------------------------------------------------------------------
+	-- Watermark
+	------------------------------------------------------------------
+
+	function Library:Watermark(name)
+		if self._watermark then
+			self._watermark.Text = tostring(name or "Watermark")
+			return self._watermark
+		end
+		local gui = Internal.NewScreenGui("Watermark", 9997)
+		local frame = U.New("Frame", {
+			Size = UDim2.fromOffset(0, 18),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Position = UDim2.fromOffset(15, 15),
+			BackgroundColor3 = Theme:GetColor("Background"),
+			BorderSizePixel = 2,
+			Parent = gui,
+		})
+		U.Outline(frame)
+		local stroke = U.New("UIStroke", {
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme:GetColor("Outline"),
+			Parent = frame,
+		})
+		Theme:Bind(stroke, "Color", "Outline")
+		U.New("UIPadding", {
+			PaddingLeft = UDim.new(0, 6),
+			PaddingRight = UDim.new(0, 6),
+			Parent = frame,
+		})
+		local accent = U.New("Frame", {
+			Size = UDim2.new(1, 12, 0, 2),
+			Position = UDim2.fromOffset(-6, -2),
+			BackgroundColor3 = Theme:GetColor("Accent"),
+			BorderSizePixel = 0,
+			Parent = frame,
+		})
+		Theme:Bind(accent, "BackgroundColor3", "Accent")
+		local label = U.New("TextLabel", {
+			Size = UDim2.new(0, 0, 1, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			Text = tostring(name or "Watermark"),
+			TextSize = 12,
+			Font = Theme.Font,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = frame,
+		})
+		Theme:Bind(label, "TextColor3", "Text")
+		U.TextStroke(label)
+
+		local dragging, start, origin = false, Vector2.new(), UDim2.new()
+		U.Connect(frame.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				start = Internal.Services.UserInputService:GetMouseLocation()
+				origin = frame.Position
+			end
+		end)
+		U.Connect(Internal.Services.UserInputService.InputEnded, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+			end
+		end)
+		U.Connect(Internal.Services.UserInputService.InputChanged, function(input)
+			if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+				local delta = Internal.Services.UserInputService:GetMouseLocation() - start
+				frame.Position = UDim2.fromOffset(origin.X.Offset + delta.X, origin.Y.Offset + delta.Y)
+			end
+		end)
+
+		self._watermark = label
+		self._watermarkGui = gui
+		return label
+	end
+
+	------------------------------------------------------------------
+	-- Floating keybind list
+	------------------------------------------------------------------
+
+	function Library:KeybindList()
+		if self._keybindListGui then
+			self._keybindListGui.Enabled = not self._keybindListGui.Enabled
+			return self._keybindList
+		end
+		local gui = Internal.NewScreenGui("KeybindList", 9996)
+		self._keybindListGui = gui
+
+		local frame = U.New("Frame", {
+			Size = UDim2.fromOffset(190, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Position = UDim2.fromOffset(15, 120),
+			BackgroundColor3 = Theme:GetColor("Background"),
+			BorderSizePixel = 2,
+			Parent = gui,
+		})
+		U.Outline(frame)
+		local stroke = U.New("UIStroke", {
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme:GetColor("Outline"),
+			Parent = frame,
+		})
+		Theme:Bind(stroke, "Color", "Outline")
+		U.Padding(frame, 6)
+		U.New("UIPadding", {
+			PaddingTop = UDim.new(0, 2),
+			Parent = frame,
+		})
+
+		local title = U.New("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 15),
+			BackgroundTransparency = 1,
+			Text = "Keybinds",
+			TextSize = 12,
+			Font = Theme.Font,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			LayoutOrder = 1,
+			Parent = frame,
+		})
+		Theme:Bind(title, "TextColor3", "Text")
+		U.TextStroke(title)
+
+		local accent = U.New("Frame", {
+			Size = UDim2.new(1, 12, 0, 2),
+			Position = UDim2.fromOffset(-6, -6),
+			BackgroundColor3 = Theme:GetColor("Accent"),
+			BorderSizePixel = 0,
+			Parent = frame,
+		})
+		Theme:Bind(accent, "BackgroundColor3", "Accent")
+
+		local list = U.New("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			Parent = frame,
+		})
+		U.List(list, 3)
+		U.New("UIPadding", {
+			PaddingTop = UDim.new(0, 18),
+			Parent = list,
+		})
+
+		local refresh
+		refresh = function()
+			for _, child in ipairs(list:GetChildren()) do
+				if child:IsA("TextLabel") then child:Destroy() end
+			end
+			local function row(text, active)
+				local label = U.New("TextLabel", {
+					Size = UDim2.new(1, 0, 0, 14),
+					BackgroundTransparency = 1,
+					Text = U.Truncate(text, 34),
+					TextSize = 11,
+					Font = Theme.Font,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTransparency = active and 0 or 0.45,
+					Parent = list,
+				})
+				Theme:Bind(label, "TextColor3", active and "Accent" or "Text")
+				U.TextStroke(label)
+				return label
+			end
+			local win = State.Windows[1]
+			if win then
+				row("(Toggle) Toggle UI - " .. U.KeyName(win.ToggleKey), win.Visible)
+			end
+			for _, element in ipairs(State.Elements) do
+				if element.Kind == "keybind" then
+					local key = element.Key and U.KeyName(element.Key) or "None"
+					row("(" .. tostring(element.Mode or "Toggle") .. ") " .. tostring(element.Name) .. " - " .. key, element.Value == true)
+				end
+			end
+		end
+		refresh()
+
+		local previous = Internal.RefreshKeybindList
+		Internal.RefreshKeybindList = function()
+			if previous then previous() end
+			refresh()
+		end
+
+		local dragging, start, origin = false, Vector2.new(), UDim2.new()
+		U.Connect(frame.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				dragging = true
+				start = Internal.Services.UserInputService:GetMouseLocation()
+				origin = frame.Position
+			end
+		end)
+		U.Connect(Internal.Services.UserInputService.InputEnded, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				dragging = false
+			end
+		end)
+		U.Connect(Internal.Services.UserInputService.InputChanged, function(input)
+			if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+				local delta = Internal.Services.UserInputService:GetMouseLocation() - start
+				frame.Position = UDim2.fromOffset(origin.X.Offset + delta.X, origin.Y.Offset + delta.Y)
+			end
+		end)
+
+		self._keybindList = { Frame = frame, Refresh = refresh, SetVisibility = function(_, value)
+			gui.Enabled = value ~= false
+		end }
+		return self._keybindList
+	end
+
+	------------------------------------------------------------------
+	-- Misc
+	------------------------------------------------------------------
+
+	function Library:Unload()
+		if type(self.Destroy) == "function" then
+			self:Destroy()
+		end
 	end
 end
 --[[ BuffyUI / public API ]]
